@@ -1,0 +1,93 @@
+#!/usr/bin/env ruby
+# stdio wrapper for MCP server
+
+require 'net/http'
+require 'json'
+require 'uri'
+
+MCP_SERVER_URL = ENV['MCP_SERVER_URL'] || 'http://localhost:3000/mcp'
+
+# Read from stdin, send to HTTP server, write response to stdout
+def forward_request
+  begin
+    # Read JSON-RPC request from stdin (one line per message)
+    input = $stdin.gets
+    return if input.nil? || input.empty?
+
+    # Parse to validate JSON
+    request = JSON.parse(input)
+    request_id = request["id"]
+
+    $stderr.puts "[mcp-stdio] Request: #{request["method"]} (id: #{request_id})"
+
+    # Send to HTTP server
+    uri = URI(MCP_SERVER_URL)
+    http = Net::HTTP.new(uri.host, uri.port)
+    http.use_ssl = uri.scheme == 'https'
+
+    req = Net::HTTP::Post.new(uri.path, 'Content-Type' => 'application/json')
+    req.body = input
+
+    response = http.request(req)
+
+    unless response.is_a?(Net::HTTPSuccess)
+      raise "HTTP #{response.code}: #{response.message}"
+    end
+
+    # Parse and re-encode to ensure valid JSON
+    response_data = JSON.parse(response.body)
+
+    # Don't send response for notifications (no id in request)
+    if request_id.nil?
+      $stderr.puts "[mcp-stdio] Notification handled, no response sent"
+      return
+    end
+
+    # Skip if response is null (shouldn't happen for requests with id)
+    if response_data.nil?
+      $stderr.puts "[mcp-stdio] Warning: Received null response for request with id #{request_id}"
+      return
+    end
+
+    $stderr.puts "[mcp-stdio] Response: #{response_data.keys.join(', ')}"
+
+    # Write response to stdout (one line)
+    $stdout.puts response_data.to_json
+    $stdout.flush
+
+  rescue JSON::ParserError => e
+    $stderr.puts "[mcp-stdio] JSON Parse Error: #{e.message}"
+    error_response = {
+      jsonrpc: "2.0",
+      error: {
+        code: -32700,
+        message: "Parse error",
+        data: e.message
+      }
+    }
+    # Only include id if it was present in the request
+    error_response[:id] = request_id if request_id
+    $stdout.puts error_response.to_json
+    $stdout.flush
+  rescue => e
+    $stderr.puts "[mcp-stdio] Error: #{e.class} - #{e.message}"
+    $stderr.puts e.backtrace.first(3).join("\n")
+    error_response = {
+      jsonrpc: "2.0",
+      error: {
+        code: -32603,
+        message: "Internal error",
+        data: e.message
+      }
+    }
+    # Only include id if it was present in the request
+    error_response[:id] = request_id if request_id
+    $stdout.puts error_response.to_json
+    $stdout.flush
+  end
+end
+
+# Main loop
+loop do
+  forward_request
+end

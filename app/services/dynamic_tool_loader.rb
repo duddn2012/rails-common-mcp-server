@@ -6,44 +6,22 @@ class DynamicToolLoader
       tool_description = tool_record.description
       tool_input_schema = tool_record.input_schema.deep_symbolize_keys
       tool_output_schema = tool_record.output_schema&.deep_symbolize_keys || {}
-      handler_code = tool_record.handler_code
 
       tool_class = Class.new(MCP::Tool) do
         description tool_description
         input_schema(tool_input_schema)
 
-        # MCP SDK가 tool name을 가져올 때 사용하는 메서드들 오버라이드
+        # MCP SDK가 tool name을 가져올 때 사용하는 메서드 오버라이드
         define_singleton_method(:name) do
           tool_name
         end
 
-        define_singleton_method(:to_s) do
-          tool_name
-        end
-
-        # handler_code를 실행하는 call 메서드 정의
+        # Tool 실행 메서드
         define_singleton_method(:call) do |server_context:, **args|
-          # handler_code 내에서 args를 사용할 수 있도록 바인딩
-          context = Object.new
+          # ToolExecutor를 통해 실행
+          result = ToolExecutor.execute(tool_record, args)
 
-          # args의 각 키를 인스턴스 변수로 설정
-          args.each do |key, value|
-            context.instance_variable_set("@#{key}", value)
-            context.define_singleton_method(key) { instance_variable_get("@#{key}") }
-          end
-
-          # server_context도 접근 가능하도록
-          context.instance_variable_set(:@server_context, server_context)
-          context.define_singleton_method(:server_context) { @server_context }
-
-          # output_schema도 접근 가능하도록
-          context.instance_variable_set(:@output_schema, tool_output_schema)
-          context.define_singleton_method(:output_schema) { @output_schema }
-
-          # handler_code 실행
-          result = context.instance_eval(handler_code)
-
-          # 결과 처리 - DynamicToolLoader의 클래스 메서드 호출
+          # 결과 처리
           DynamicToolLoader.format_response(result, tool_output_schema, tool_name)
         rescue StandardError => e
           MCP::Tool::Response.new([ {

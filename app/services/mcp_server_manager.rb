@@ -10,17 +10,16 @@ class McpServerManager
         name: "rails_mcp_server",
         tools: load_all_tools
       )
+    end
+
+    def initialize_server_with_transport
+      initialize_server
       @transport ||= MCP::Server::Transports::StreamableHTTPTransport.new(@server)
     end
 
     def load_all_tools
-      # 정적 tool (CurrencyTool 등)
-      static_tools = [ CurrencyTool ]
-
       # 동적 tool (DB에서 로드)
-      dynamic_tools = DynamicToolLoader.load_all_tools
-
-      static_tools + dynamic_tools
+      DynamicToolLoader.load_all_tools
     end
 
     def reload_tools

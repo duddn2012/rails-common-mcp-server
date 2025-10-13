@@ -60,7 +60,7 @@ class ToolsController < ActionController::API
   end
 
   def tool_params
-    params.require(:tool).permit(:name, :description, :handler_code, :enabled, input_schema: {}, output_schema: {})
+    params.require(:tool).permit(:name, :description, :tool_type, :enabled, input_schema: {}, output_schema: {}, config: {})
   end
 
   def reload_mcp_tools

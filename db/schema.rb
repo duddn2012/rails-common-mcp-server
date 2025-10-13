@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_10_06_054936) do
+ActiveRecord::Schema[8.0].define(version: 2025_10_08_074623) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -19,11 +19,13 @@ ActiveRecord::Schema[8.0].define(version: 2025_10_06_054936) do
     t.text "description"
     t.json "input_schema"
     t.json "output_schema"
-    t.text "handler_code", null: false
     t.boolean "enabled", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "tool_type", default: "api_call", null: false
+    t.json "config", default: {}
     t.index ["enabled"], name: "index_tools_on_enabled"
     t.index ["name"], name: "index_tools_on_name", unique: true
+    t.index ["tool_type"], name: "index_tools_on_tool_type"
   end
 end

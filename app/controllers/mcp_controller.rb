@@ -1,20 +1,22 @@
 class McpController < ActionController::API
-  def handle
-    # Initialize server if not already done
-    McpServerManager.initialize_server
-
-    # Get transport from manager
+  def sse
+    # Initialize server and transport if not already done
+    McpServerManager.initialize_server_with_transport
     transport = McpServerManager.transport
 
-    # Handle the request
-    status, headers, body = transport.handle_request(request)
+    # Use Rack interface
+    rack_status, rack_headers, rack_body = transport.handle_request(request)
 
-    # Set response headers
-    headers.each do |key, value|
-      response.set_header(key, value)
-    end
+    # Set response
+    self.status = rack_status
+    rack_headers.each { |k, v| response.headers[k] = v }
+    self.response_body = rack_body
+  end
 
-    # Render the response
-    render body: body.join, status: status
+  # Keep the JSON endpoint for testing
+  def handle
+    McpServerManager.initialize_server
+    server = McpServerManager.server
+    render json: server.handle_json(request.body.read)
   end
 end
