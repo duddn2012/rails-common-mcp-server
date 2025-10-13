@@ -24,6 +24,9 @@ gem "bootsnap", require: false
 # MCP SDK for tool creation
 gem "mcp"
 
+# HTTP client for API calls
+gem "faraday"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
